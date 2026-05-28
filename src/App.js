@@ -15,6 +15,7 @@ const firebaseConfig = {
 
 const firebaseApp = initializeApp(firebaseConfig);
 const db = getDatabase(firebaseApp);
+const gameRef = ref(db, "game");
 
 // ===================== CONSTANTS =====================
 const COLORS = ["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#FF6FCF","#FF9A3C","#00C9A7","#C77DFF","#F72585","#4CC9F0"];
@@ -103,10 +104,8 @@ export default function App()  {
   const [localBuzzed, setLocalBuzzed] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const timerRef = useRef(null);
-  const gameRef = ref(db, "game");
 
   // ===================== FIREBASE LISTENERS =====================
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const unsub = onValue(gameRef, snap => {
       const data = snap.val();
@@ -114,14 +113,18 @@ export default function App()  {
     });
     return () => unsub();
   }, []);
-// eslint-disable-next-line react-hooks/exhaustive-deps
+
+  const gamePhase = gameData?.phase;
+  const gameCurrentQ = gameData?.currentQ;
+  const gameQuestionStartTime = gameData?.questionStartTime;
+
   useEffect(() => {
-    if (!gameData) return;
-    if (gameData.phase === "playing") {
-      const q = ALL_QUESTIONS[gameData.currentQ];
+    if (!gamePhase) return;
+    if (gamePhase === "playing") {
+      const q = ALL_QUESTIONS[gameCurrentQ];
       if (q?.type === "trivia" || q?.type === "fast") {
         clearInterval(timerRef.current);
-        const startTime = gameData.questionStartTime || Date.now();
+        const startTime = gameQuestionStartTime || Date.now();
         const elapsed = Math.floor((Date.now() - startTime) / 1000);
         const remaining = Math.max(0, 20 - elapsed);
         setTimeLeft(remaining);
@@ -133,13 +136,13 @@ export default function App()  {
         }, 1000);
       }
     }
-    if (gameData.phase === "result" || gameData.phase === "waiting") {
+    if (gamePhase === "result" || gamePhase === "waiting") {
       clearInterval(timerRef.current);
       setLocalAnswered(false);
       setLocalBuzzed(false);
     }
     return () => clearInterval(timerRef.current);
-  }, [gameData?.phase, gameData?.currentQ]);
+  }, [gamePhase, gameCurrentQ, gameQuestionStartTime]);
 
   // ===================== HOST FUNCTIONS =====================
   const initGame = async () => {
